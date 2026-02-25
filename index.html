@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PulseGov · Community Satisfaction Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface2: #f0f3f5;
+    --border: #dde3e8;
+    --border2: #e8ecf0;
+    --accent: #1a6ef5;
+    --accent2: #0f52c4;
+    --accent-dim: rgba(26,110,245,0.07);
+    --warn: #e07b20;
+    --danger: #d63c3c;
+    --success: #1aaa6b;
+    --text: #1a2332;
+    --muted: #7a8fa3;
+    --subtle: #c8d2dc;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    width: 1440px;
+    min-height: 810px;
+    overflow-x: hidden;
+  }
+  .shell {
+    display: grid;
+    grid-template-rows: 56px 1fr;
+    grid-template-columns: 200px 1fr;
+    height: 810px;
+    width: 1440px;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; gap: 20px;
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 155px; }
+  .brand-logo {
+    width: 30px; height: 30px; background: var(--accent);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(26,110,245,0.3);
+  }
+  .brand-logo svg { width: 16px; height: 16px; fill: #fff; }
+  .brand-name { font-family:'Syne',sans-serif; font-weight:800; font-size:15px; letter-spacing:0.02em; color:var(--text); }
+  .brand-name span { color: var(--accent); }
+
+  .topbar-filters { display:flex; align-items:center; gap:8px; flex:1; justify-content:center; }
+  .filter-label { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; }
+  .filter-pill {
+    display:flex; align-items:center; gap:6px;
+    background:var(--surface2); border:1px solid var(--border); border-radius:20px;
+    padding:5px 13px; font-size:12px; color:var(--muted); cursor:pointer;
+    transition:border-color .2s, color .2s, background .2s;
+  }
+  .filter-pill:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
+  .filter-pill.active { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); font-weight:500; }
+  .filter-pill select {
+    background:transparent; border:none; outline:none;
+    color:inherit; font-family:'DM Sans',sans-serif; font-size:12px;
+    cursor:pointer; font-weight:inherit; max-width:130px;
+  }
+  .filter-pill select option { background:#fff; color:#1a2332; }
+  .filter-icon { font-size:11px; }
+
+  .topbar-right { display:flex; align-items:center; gap:12px; min-width:190px; justify-content:flex-end; }
+  .last-updated { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); }
+  .live-badge {
+    display:flex; align-items:center; gap:5px;
+    background:rgba(26,170,107,0.1); border:1px solid rgba(26,170,107,0.3);
+    border-radius:12px; padding:3px 10px;
+    font-family:'DM Mono',monospace; font-size:10px; color:var(--success);
+    letter-spacing:0.05em; text-transform:uppercase;
+  }
+  .live-dot { width:5px; height:5px; border-radius:50%; background:var(--success); animation:pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    background:var(--surface); border-right:1px solid var(--border);
+    padding:16px 0; display:flex; flex-direction:column; gap:1px;
+    overflow:hidden; box-shadow:var(--shadow);
+  }
+  .sidebar-section {
+    padding:0 14px 6px; font-family:'DM Mono',monospace; font-size:9px;
+    color:var(--subtle); letter-spacing:0.12em; text-transform:uppercase; margin-top:14px;
+  }
+  .sidebar-item {
+    display:flex; align-items:center; gap:9px; padding:8px 14px;
+    font-size:13px; color:var(--muted); cursor:pointer;
+    border-left:2px solid transparent; transition:all .15s; user-select:none;
+  }
+  .sidebar-item:hover { color:var(--text); background:var(--surface2); }
+  .sidebar-item.active { color:var(--accent); border-left-color:var(--accent); background:var(--accent-dim); font-weight:500; }
+  .sidebar-icon { font-size:14px; width:18px; text-align:center; }
+  .sidebar-badge {
+    margin-left:auto; background:var(--surface2); border:1px solid var(--border);
+    border-radius:10px; font-family:'DM Mono',monospace; font-size:9px;
+    padding:1px 6px; color:var(--muted);
+  }
+  .sidebar-item.active .sidebar-badge { background:var(--accent-dim); border-color:rgba(26,110,245,.25); color:var(--accent); }
+  .sidebar-spacer { flex:1; }
+  .sidebar-footer { padding:12px 14px; border-top:1px solid var(--border); font-size:11px; color:var(--muted); }
+  .sidebar-footer strong { display:block; color:var(--text); font-size:12px; margin-bottom:2px; }
+
+  /* ── MAIN ── */
+  .main {
+    overflow-y:auto; padding:18px 22px;
+    display:flex; flex-direction:column; gap:14px; background:var(--bg);
+  }
+  .main::-webkit-scrollbar { width:4px; }
+  .main::-webkit-scrollbar-thumb { background:var(--subtle); border-radius:2px; }
+
+  /* ── PAGE HEADER ── */
+  .page-header { display:flex; align-items:flex-start; justify-content:space-between; }
+  .page-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; letter-spacing:-0.01em; line-height:1.15; color:var(--text); }
+  .page-title span { color:var(--accent); }
+  .page-sub { font-size:11px; color:var(--muted); margin-top:3px; font-family:'DM Mono',monospace; letter-spacing:0.02em; }
+  .header-actions { display:flex; gap:8px; align-items:center; }
+  .btn {
+    display:flex; align-items:center; gap:6px; border-radius:7px;
+    padding:7px 14px; font-size:12px; cursor:pointer;
+    transition:all .15s; font-family:'DM Sans',sans-serif; border:1px solid var(--border);
+    background:var(--surface); color:var(--muted); box-shadow:var(--shadow);
+  }
+  .btn:hover { border-color:var(--accent); color:var(--accent); }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.primary:hover { background:var(--accent2); border-color:var(--accent2); }
+
+  /* ── KPI ROW ── */
+  .kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .kpi-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; position:relative; overflow:hidden;
+    box-shadow:var(--shadow); transition:box-shadow .2s;
+  }
+  .kpi-card:hover { box-shadow:var(--shadow-md); }
+  .kpi-card::after {
+    content:''; position:absolute; top:0; left:0; right:0;
+    height:3px; border-radius:10px 10px 0 0; background:var(--accent);
+  }
+  .kpi-card.good::after { background:var(--success); }
+  .kpi-card.warn::after { background:var(--warn); }
+  .kpi-card.danger::after { background:var(--danger); }
+  .kpi-label { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:8px; }
+  .kpi-value { font-family:'Syne',sans-serif; font-size:28px; font-weight:700; line-height:1; color:var(--text); }
+  .kpi-value.c-accent { color:var(--accent); }
+  .kpi-value.c-warn { color:var(--warn); }
+  .kpi-value.c-danger { color:var(--danger); }
+  .kpi-value.c-success { color:var(--success); }
+  .kpi-delta { display:flex; align-items:center; gap:3px; font-family:'DM Mono',monospace; font-size:10px; margin-top:5px; }
+  .delta-up { color:var(--success); } .delta-down { color:var(--danger); }
+
+  /* ── CHART GRID ── */
+  .chart-grid { display:grid; grid-template-columns:2fr 1.2fr 1fr; grid-template-rows:auto auto; gap:12px; }
+  .card {
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:16px; box-shadow:var(--shadow); overflow:hidden;
+  }
+  .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .card-title { font-family:'Syne',sans-serif; font-size:12px; font-weight:700; letter-spacing:0.02em; text-transform:uppercase; color:var(--text); }
+  .card-tag { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); background:var(--surface2); border:1px solid var(--border2); border-radius:4px; padding:2px 7px; letter-spacing:0.05em; }
+  .card-trend { grid-column:1/2; grid-row:1/2; }
+  .card-heatmap { grid-column:2/3; grid-row:1/2; }
+  .card-gauge { grid-column:3/4; grid-row:1/2; }
+  .card-bar { grid-column:1/2; grid-row:2/3; }
+  .card-issues { grid-column:2/4; grid-row:2/3; }
+  canvas { display:block; }
+
+  /* ── GAUGE ── */
+  .gauge-wrap { display:flex; flex-direction:column; align-items:center; padding-top:4px; }
+  .gauge-svg { width:160px; height:90px; }
+  .gauge-val { font-family:'Syne',sans-serif; font-size:30px; font-weight:800; color:var(--accent); margin-top:-6px; text-align:center; }
+  .gauge-label { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:0.06em; text-align:center; }
+  .gauge-scale { display:flex; justify-content:space-between; width:160px; font-family:'DM Mono',monospace; font-size:9px; color:var(--subtle); margin-top:4px; }
+  .gauge-benchmarks { width:100%; margin-top:12px; display:flex; flex-direction:column; gap:7px; }
+  .bench-row { display:flex; align-items:center; font-size:11px; }
+  .bench-label { color:var(--muted); font-size:10px; min-width:52px; }
+  .bench-val { font-family:'DM Mono',monospace; font-size:11px; color:var(--text); min-width:32px; text-align:right; }
+  .bench-bar-wrap { flex:1; margin:0 8px; height:5px; background:var(--surface2); border-radius:3px; overflow:hidden; border:1px solid var(--border2); }
+  .bench-bar { height:100%; border-radius:3px; }
+
+  /* ── HEATMAP ── */
+  .heatmap-grid { display:grid; gap:3px; font-size:9px; font-family:'DM Mono',monospace; }
+  .hm-head { color:var(--muted); text-align:center; padding:2px 0; letter-spacing:0.03em; }
+  .hm-label { color:var(--muted); display:flex; align-items:center; font-size:9px; }
+  .hm-cell {
+    height:24px; border-radius:3px; display:flex; align-items:center; justify-content:center;
+    font-size:9px; font-weight:500; transition:transform .15s; cursor:default;
+    border:1px solid rgba(0,0,0,0.04);
+  }
+  .hm-cell:hover { transform:scale(1.1); z-index:2; position:relative; box-shadow:0 2px 8px rgba(0,0,0,0.12); }
+
+  /* ── ISSUES TABLE ── */
+  .issues-table { width:100%; border-collapse:collapse; }
+  .issues-table th {
+    font-family:'DM Mono',monospace; font-size:9px; color:var(--muted);
+    letter-spacing:0.08em; text-transform:uppercase; text-align:left;
+    padding:0 10px 8px; border-bottom:1px solid var(--border);
+  }
+  .issues-table td { font-size:11px; padding:7px 10px; border-bottom:1px solid var(--border2); vertical-align:middle; color:var(--text); }
+  .issues-table tr:last-child td { border-bottom:none; }
+  .issues-table tr:hover td { background:var(--surface2); }
+  .status-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.04em; }
+  .status-open { background:rgba(214,60,60,.08); color:var(--danger); border:1px solid rgba(214,60,60,.2); }
+  .status-progress { background:rgba(224,123,32,.1); color:var(--warn); border:1px solid rgba(224,123,32,.2); }
+  .status-resolved { background:rgba(26,170,107,.1); color:var(--success); border:1px solid rgba(26,170,107,.2); }
+  .priority-dot { width:6px; height:6px; border-radius:50%; display:inline-block; margin-right:4px; }
+  .p-high{background:var(--danger)} .p-med{background:var(--warn)} .p-low{background:var(--success)}
+  .sat-bar-wrap { width:70px; height:5px; background:var(--surface2); border-radius:3px; overflow:hidden; border:1px solid var(--border2); }
+  .sat-bar { height:100%; border-radius:3px; }
+  .sat-high{background:var(--success)} .sat-med{background:var(--warn)} .sat-low{background:var(--danger)}
+
+  /* animations */
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .kpi-card{animation:fadeUp .35s ease both}
+  .kpi-card:nth-child(1){animation-delay:.04s} .kpi-card:nth-child(2){animation-delay:.08s}
+  .kpi-card:nth-child(3){animation-delay:.12s} .kpi-card:nth-child(4){animation-delay:.16s}
+  .kpi-card:nth-child(5){animation-delay:.20s}
+  .card{animation:fadeUp .4s ease both}
+  .card-trend{animation-delay:.24s} .card-heatmap{animation-delay:.28s} .card-gauge{animation-delay:.32s}
+  .card-bar{animation-delay:.36s} .card-issues{animation-delay:.40s}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+      </div>
+      <span class="brand-name">Pulse<span>Gov</span></span>
+    </div>
+
+    <div class="topbar-filters">
+      <span class="filter-label">Filter:</span>
+
+      <div class="filter-pill active">
+        <span class="filter-icon">📍</span>
+        <select id="localityFilter" onchange="updateDashboard()">
+          <option>All Localities</option>
+          <option>Northfield</option>
+          <option>Westbrook</option>
+          <option>Eastdale</option>
+          <option>Southhaven</option>
+          <option>Central</option>
+        </select>
+      </div>
+
+      <div class="filter-pill active">
+        <span class="filter-icon">📅</span>
+        <select id="periodFilter" onchange="updateDashboard()">
+          <option>Last 12 Months</option>
+          <option>Last 6 Months</option>
+          <option>Last Quarter</option>
+          <option>Year to Date</option>
+        </select>
+      </div>
+
+      <div class="filter-pill active">
+        <span class="filter-icon">👥</span>
+        <select id="demographicFilter">
+          <option>All Demographics</option>
+          <option>18–34 yrs</option>
+          <option>35–54 yrs</option>
+          <option>55+ yrs</option>
+          <option>Renters</option>
+          <option>Homeowners</option>
+        </select>
+      </div>
+
+      <div class="filter-pill active">
+        <span class="filter-icon">📡</span>
+        <select id="channelFilter">
+          <option>All Channels</option>
+          <option>Online Survey</option>
+          <option>Phone Survey</option>
+          <option>In-Person</option>
+          <option>Community Forum</option>
+        </select>
+      </div>
+
+      <div class="filter-pill active">
+        <span class="filter-icon">⭐</span>
+        <select id="ratingFilter">
+          <option>All Ratings</option>
+          <option>Promoters (9–10)</option>
+          <option>Passives (7–8)</option>
+          <option>Detractors (≤6)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span class="last-updated">19 Feb 2026 · 08:00</span>
+      <div class="live-badge"><div class="live-dot"></div> Live</div>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-section">Services</div>
+    <div class="sidebar-item active" onclick="switchService('waste',this)">
+      <span class="sidebar-icon">♻</span> Waste &amp; Recycling
+      <span class="sidebar-badge">74%</span>
+    </div>
+    <div class="sidebar-item" onclick="switchService('parks',this)">
+      <span class="sidebar-icon">🌿</span> Parks &amp; Recreation
+      <span class="sidebar-badge">79%</span>
+    </div>
+    <div class="sidebar-item" onclick="switchService('roads',this)">
+      <span class="sidebar-icon">🛣</span> Roads &amp; Transport
+      <span class="sidebar-badge">66%</span>
+    </div>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-footer">
+      <strong>Metropolitan Council</strong>
+      Demo Environment · v2.0
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title" id="pageTitle">Waste &amp; Recycling <span>Satisfaction</span></div>
+        <div class="page-sub" id="pageSub">All localities · Last 12 months · n=3,842 survey responses</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn">⬇ Export CSV</button>
+        <button class="btn primary">⬇ Export PDF</button>
+      </div>
+    </div>
+
+    <div class="kpi-row" id="kpiRow"></div>
+
+    <div class="chart-grid">
+      <div class="card card-trend">
+        <div class="card-header">
+          <div class="card-title">Satisfaction Trend</div>
+          <div class="card-tag">Monthly</div>
+        </div>
+        <canvas id="trendChart" height="140"></canvas>
+      </div>
+
+      <div class="card card-heatmap">
+        <div class="card-header">
+          <div class="card-title">Locality Heatmap</div>
+          <div class="card-tag">Satisfaction %</div>
+        </div>
+        <div class="heatmap-grid" id="heatmapGrid"></div>
+      </div>
+
+      <div class="card card-gauge">
+        <div class="card-header">
+          <div class="card-title">Community Score</div>
+          <div class="card-tag">vs Benchmarks</div>
+        </div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 110">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color:#d63c3c"/>
+                <stop offset="50%" style="stop-color:#e07b20"/>
+                <stop offset="100%" style="stop-color:#1aaa6b"/>
+              </linearGradient>
+            </defs>
+            <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#eef1f4" stroke-width="14" stroke-linecap="round"/>
+            <path id="gaugeFill" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="63.3"/>
+            <line id="gaugeNeedle" x1="100" y1="100" x2="100" y2="28" stroke="#1a2332" stroke-width="2" stroke-linecap="round" transform="rotate(-25, 100, 100)"/>
+            <circle cx="100" cy="100" r="5" fill="#1a2332"/>
+          </svg>
+          <div class="gauge-val" id="gaugeVal">74%</div>
+          <div class="gauge-label">Overall Satisfaction</div>
+          <div class="gauge-scale"><span>0</span><span>50</span><span>100</span></div>
+          <div class="gauge-benchmarks">
+            <div class="bench-row">
+              <span class="bench-label">Target</span>
+              <div class="bench-bar-wrap"><div class="bench-bar" style="width:80%;background:#7a8fa3;"></div></div>
+              <span class="bench-val">80%</span>
+            </div>
+            <div class="bench-row">
+              <span class="bench-label">State Avg</span>
+              <div class="bench-bar-wrap"><div class="bench-bar" style="width:70%;background:#1a6ef5;opacity:.5;"></div></div>
+              <span class="bench-val">70%</span>
+            </div>
+            <div class="bench-row">
+              <span class="bench-label">Nat. Avg</span>
+              <div class="bench-bar-wrap"><div class="bench-bar" style="width:67%;background:#c8d2dc;"></div></div>
+              <span class="bench-val">67%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-bar">
+        <div class="card-header">
+          <div class="card-title">By Sub-service</div>
+          <div class="card-tag">Satisfaction %</div>
+        </div>
+        <canvas id="barChart" height="120"></canvas>
+      </div>
+
+      <div class="card card-issues">
+        <div class="card-header">
+          <div class="card-title">Active Community Issues</div>
+          <div class="card-tag" id="issuesTag">Top Issues</div>
+        </div>
+        <table class="issues-table">
+          <thead><tr>
+            <th>Issue</th><th>Locality</th><th>Priority</th><th>Status</th><th>Impact</th><th>Days Open</th>
+          </tr></thead>
+          <tbody id="issuesTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const months = ['Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb'];
+
+// ─── SERVICE DATA ───────────────────────────────────────────────
+const services = {
+  waste: {
+    name: 'Waste &amp; Recycling', responses: '3,842',
+    kpis: [
+      { label:'Overall Satisfaction', value:'74%', vc:'c-accent', delta:'+3.2pp', up:true, bar:'neutral' },
+      { label:'Collection Reliability', value:'81%', vc:'c-success', delta:'+1.8pp', up:true, bar:'good' },
+      { label:'Recycling Ease', value:'61%', vc:'c-warn', delta:'−0.6pp', up:false, bar:'warn' },
+      { label:'Staff Conduct', value:'88%', vc:'c-success', delta:'+2.1pp', up:true, bar:'good' },
+      { label:'Issue Resolution', value:'54%', vc:'c-danger', delta:'−4.4pp', up:false, bar:'danger' },
+    ],
+    trendLabels: ['Overall','Collection','Recycling Ease','Issue Resolution'],
+    trendColors: ['#1a6ef5','#1aaa6b','#e07b20','#d63c3c'],
+    trendDash: [false,false,false,[4,3]],
+    trendData: {
+      'All Localities': [[66,67,68,67,69,71,70,72,73,74,73,74],[74,75,76,76,77,79,78,80,80,81,81,81],[58,59,60,61,60,62,62,61,62,61,60,61],[60,59,58,57,56,55,57,56,55,54,54,54]],
+      'Northfield':     [[60,62,63,63,65,67,67,68,70,71,70,71],[70,70,72,73,74,75,76,77,78,79,79,80],[52,53,55,56,55,57,57,56,57,56,55,56],[55,54,53,52,51,50,52,51,50,49,49,49]],
+      'Westbrook':      [[68,69,70,69,71,73,72,74,75,76,75,76],[76,77,78,78,79,81,80,82,82,83,83,83],[60,61,62,63,62,64,64,63,64,63,62,63],[62,61,60,59,58,57,59,58,57,56,56,56]],
+      'Eastdale':       [[70,71,72,71,73,75,74,76,77,78,77,78],[78,79,80,80,81,83,82,84,84,85,85,85],[62,63,64,65,64,66,66,65,66,65,64,65],[64,63,62,61,60,59,61,60,59,58,58,58]],
+      'Southhaven':     [[65,66,67,66,68,70,69,71,72,73,72,73],[73,74,75,75,76,78,77,79,79,80,80,80],[57,58,59,60,59,61,61,60,61,60,59,60],[59,58,57,56,55,54,56,55,54,53,53,53]],
+      'Central':        [[72,73,74,73,75,77,76,78,79,80,79,80],[80,81,82,82,83,85,84,86,86,87,87,87],[64,65,66,67,66,68,68,67,68,67,66,67],[66,65,64,63,62,61,63,62,61,60,60,60]],
+    },
+    heatCols: ['Collection','Recycling','Bulky','Green','Hazardous','Complaints','Overall'],
+    heatData: { 'Northfield':[80,56,64,68,52,49,71], 'Westbrook':[83,63,70,75,60,56,76], 'Eastdale':[85,65,72,77,62,58,78], 'Southhaven':[80,60,67,72,57,53,73], 'Central':[87,67,75,80,65,60,80] },
+    barLabels: ['General\nCollection','Recycling\nSorting','Bulky\nWaste','Green\nWaste','Hazardous\nDisposal','Complaint\nHandling'],
+    barData: [81,61,67,72,58,54],
+    barColors: ['rgba(26,170,107,.7)','rgba(224,123,32,.7)','rgba(26,110,245,.7)','rgba(26,170,107,.5)','rgba(224,123,32,.5)','rgba(214,60,60,.7)'],
+    issues: [
+      ['Missed collections — bin not emptied','Northfield','high','progress',82,12],
+      ['Recycling sorting instructions unclear','Westbrook','high','open',74,28],
+      ['Bulky waste pickup delay >3 weeks','Eastdale','med','open',60,19],
+      ['Bin damaged / not replaced','Southhaven','med','progress',48,7],
+      ['Litter after collection not cleaned','Central','low','resolved',35,3],
+      ['App not reflecting collection schedule','All','high','open',91,34],
+    ],
+    gaugeVal: 74,
+  },
+  parks: {
+    name: 'Parks &amp; Recreation', responses: '2,961',
+    kpis: [
+      { label:'Overall Satisfaction', value:'79%', vc:'c-accent', delta:'+1.8pp', up:true, bar:'neutral' },
+      { label:'Park Cleanliness', value:'83%', vc:'c-success', delta:'+2.4pp', up:true, bar:'good' },
+      { label:'Facility Condition', value:'71%', vc:'', delta:'+0.9pp', up:true, bar:'neutral' },
+      { label:'Event Programming', value:'76%', vc:'', delta:'−0.3pp', up:false, bar:'neutral' },
+      { label:'Safety &amp; Lighting', value:'62%', vc:'c-warn', delta:'−2.1pp', up:false, bar:'warn' },
+    ],
+    trendLabels: ['Overall','Cleanliness','Facilities','Safety'],
+    trendColors: ['#1a6ef5','#1aaa6b','#7c3aed','#e07b20'],
+    trendDash: [false,false,false,[4,3]],
+    trendData: {
+      'All Localities': [[72,73,74,74,75,77,76,78,79,80,79,79],[78,79,80,81,81,82,82,83,83,83,83,83],[65,66,67,68,68,70,70,71,71,71,71,71],[65,65,64,64,64,63,63,63,62,62,62,62]],
+      'Northfield':     [[68,69,70,70,72,73,73,74,75,76,75,76],[74,75,76,77,77,78,78,79,80,80,80,80],[62,63,64,65,65,66,66,67,67,67,67,68],[62,62,61,61,60,60,60,59,59,59,59,59]],
+      'Westbrook':      [[73,74,75,75,76,78,77,79,80,81,80,80],[79,80,81,82,82,83,83,84,84,84,84,84],[66,67,68,69,69,71,71,72,72,72,72,72],[66,66,65,65,65,64,64,64,63,63,63,63]],
+      'Eastdale':       [[74,75,76,76,77,79,78,80,81,82,81,81],[80,81,82,83,83,84,84,85,85,85,85,85],[67,68,69,70,70,72,72,73,73,73,73,73],[67,67,66,66,66,65,65,65,64,64,64,64]],
+      'Southhaven':     [[70,71,72,72,73,75,74,76,77,78,77,78],[76,77,78,79,79,80,80,81,81,81,81,81],[63,64,65,66,66,68,68,69,69,69,69,70],[63,63,62,62,62,61,61,61,60,60,60,60]],
+      'Central':        [[75,76,77,77,78,80,79,81,82,83,82,82],[81,82,83,84,84,85,85,86,86,86,86,86],[68,69,70,71,71,73,73,74,74,74,74,74],[68,68,67,67,67,66,66,66,65,65,65,65]],
+    },
+    heatCols: ['Cleanlin.','Facilities','Events','Safety','Access','Amenities','Overall'],
+    heatData: { 'Northfield':[80,68,72,59,74,70,76], 'Westbrook':[84,72,76,63,78,74,80], 'Eastdale':[85,73,77,64,79,75,81], 'Southhaven':[81,70,74,60,75,71,78], 'Central':[86,74,78,65,80,76,82] },
+    barLabels: ['Park\nCleanliness','Facility\nCondition','Event\nPrograms','Safety &\nLighting','Playground\nEquip.','Dog\nParks'],
+    barData: [83,71,76,62,74,69],
+    barColors: ['rgba(26,170,107,.7)','rgba(26,110,245,.7)','rgba(124,58,237,.65)','rgba(224,123,32,.7)','rgba(26,170,107,.55)','rgba(26,110,245,.55)'],
+    issues: [
+      ['Inadequate lighting in Riverdale Park','Northfield','high','open',88,22],
+      ['Playground equipment damaged','Westbrook','high','progress',77,14],
+      ['BBQ facilities not maintained','Eastdale','med','open',55,31],
+      ['Dog off-leash zone too small','Southhaven','med','open',62,18],
+      ['Rubbish bins overflowing weekends','Central','med','progress',70,9],
+      ['Sports courts resurfacing overdue','All','low','resolved',44,5],
+    ],
+    gaugeVal: 79,
+  },
+  roads: {
+    name: 'Roads &amp; Transport', responses: '4,118',
+    kpis: [
+      { label:'Overall Satisfaction', value:'66%', vc:'c-accent', delta:'−1.1pp', up:false, bar:'neutral' },
+      { label:'Road Condition', value:'58%', vc:'c-danger', delta:'−2.8pp', up:false, bar:'danger' },
+      { label:'Public Transport', value:'71%', vc:'', delta:'+0.5pp', up:true, bar:'neutral' },
+      { label:'Footpath Safety', value:'69%', vc:'', delta:'−0.4pp', up:false, bar:'neutral' },
+      { label:'Traffic Management', value:'54%', vc:'c-warn', delta:'−3.2pp', up:false, bar:'warn' },
+    ],
+    trendLabels: ['Overall','Road Cond.','Public Trans.','Traffic Mgmt'],
+    trendColors: ['#1a6ef5','#d63c3c','#1aaa6b','#e07b20'],
+    trendDash: [false,false,false,[4,3]],
+    trendData: {
+      'All Localities': [[69,68,68,67,67,67,66,66,66,66,66,66],[63,62,62,61,60,60,59,59,58,58,58,58],[70,70,71,71,71,71,71,71,71,71,71,71],[59,58,58,57,57,56,56,55,55,55,54,54]],
+      'Northfield':     [[65,64,64,63,63,63,62,62,62,62,62,62],[59,58,58,57,56,56,55,55,54,54,54,54],[66,66,67,67,67,67,67,67,67,67,67,67],[55,54,54,53,53,52,52,51,51,51,50,50]],
+      'Westbrook':      [[70,69,69,68,68,68,67,67,67,67,67,67],[64,63,63,62,61,61,60,60,59,59,59,59],[71,71,72,72,72,72,72,72,72,72,72,72],[60,59,59,58,58,57,57,56,56,56,55,55]],
+      'Eastdale':       [[71,70,70,69,69,69,68,68,68,68,68,68],[65,64,64,63,62,62,61,61,60,60,60,60],[72,72,73,73,73,73,73,73,73,73,73,73],[61,60,60,59,59,58,58,57,57,57,56,56]],
+      'Southhaven':     [[67,66,66,65,65,65,64,64,64,64,64,64],[61,60,60,59,58,58,57,57,56,56,56,56],[68,68,69,69,69,69,69,69,69,69,69,69],[57,56,56,55,55,54,54,53,53,53,52,52]],
+      'Central':        [[72,71,71,70,70,70,69,69,69,69,69,69],[66,65,65,64,63,63,62,62,61,61,61,61],[73,73,74,74,74,74,74,74,74,74,74,74],[62,61,61,60,60,59,59,58,58,58,57,57]],
+    },
+    heatCols: ['Road Cond','Pub.Trans','Footpaths','Traffic','Cycling','Parking','Overall'],
+    heatData: { 'Northfield':[54,67,65,50,58,62,62], 'Westbrook':[59,72,70,55,63,67,67], 'Eastdale':[60,73,71,56,64,68,68], 'Southhaven':[56,69,67,52,60,64,64], 'Central':[61,74,72,57,65,69,69] },
+    barLabels: ['Road\nCondition','Public\nTransport','Footpath\nSafety','Traffic\nMgmt','Cycling\nInfra','Parking\nAvail.'],
+    barData: [58,71,69,54,61,65],
+    barColors: ['rgba(214,60,60,.7)','rgba(26,170,107,.7)','rgba(26,110,245,.7)','rgba(214,60,60,.6)','rgba(26,110,245,.55)','rgba(224,123,32,.65)'],
+    issues: [
+      ['Pothole clusters on Main St corridor','Northfield','high','open',93,41],
+      ['Bus route 12 chronic delays 15+ min','Westbrook','high','progress',85,28],
+      ['Traffic lights out of sync peak hours','Eastdale','high','open',78,18],
+      ['Footpath broken — accessibility risk','Southhaven','med','progress',65,12],
+      ['Bike lane debris not cleared','Central','low','resolved',40,4],
+      ['No parking near new community centre','All','med','open',72,23],
+    ],
+    gaugeVal: 66,
+  }
+};
+
+const heatLocalities = ['Northfield','Westbrook','Eastdale','Southhaven','Central'];
+let currentService = 'waste';
+let trendChart, barChart;
+
+// ─── KPIs ───────────────────────────────────────────────────────
+function renderKPIs(s) {
+  document.getElementById('kpiRow').innerHTML = s.kpis.map(k => `
+    <div class="kpi-card ${k.bar}">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value ${k.vc}">${k.value}</div>
+      <div class="kpi-delta ${k.up?'delta-up':'delta-down'}">${k.up?'▲':'▼'} ${k.delta} vs prev</div>
+    </div>`).join('');
+}
+
+// ─── TREND CHART ─────────────────────────────────────────────────
+function buildTrend(s, locality, start) {
+  const td = s.trendData[locality] || s.trendData['All Localities'];
+  const lbls = months.slice(start);
+  const ds = s.trendLabels.map((lbl,i) => ({
+    label: lbl, data: td[i].slice(start),
+    borderColor: s.trendColors[i],
+    backgroundColor: i===0 ? s.trendColors[0]+'18' : 'transparent',
+    borderWidth: i===0?2.5:1.5, pointRadius: i===0?3:2,
+    pointBackgroundColor: s.trendColors[i], fill: i===0, tension: 0.4,
+    borderDash: s.trendDash[i]||[],
+  }));
+  ds.push({ label:'80% Target', data:Array(lbls.length).fill(80), borderColor:'rgba(0,0,0,.1)', borderWidth:1, borderDash:[6,4], pointRadius:0, fill:false });
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type:'line', data:{ labels:lbls, datasets:ds },
+    options:{
+      responsive:true, animation:{duration:500},
+      plugins:{
+        legend:{ position:'bottom', labels:{color:'#7a8fa3',font:{family:'DM Mono',size:9},boxWidth:12,padding:10} },
+        tooltip:{ backgroundColor:'#fff',borderColor:'#dde3e8',borderWidth:1,titleColor:'#1a2332',bodyColor:'#7a8fa3',titleFont:{family:'DM Mono',size:10},bodyFont:{family:'DM Mono',size:10},callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y}%`} }
+      },
+      scales:{
+        x:{grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#7a8fa3',font:{family:'DM Mono',size:9}}},
+        y:{min:40,max:100,grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#7a8fa3',font:{family:'DM Mono',size:9},callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+// ─── BAR CHART ───────────────────────────────────────────────────
+function buildBar(s) {
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'), {
+    type:'bar',
+    data:{ labels:s.barLabels, datasets:[{label:'Satisfaction %',data:s.barData,backgroundColor:s.barColors,borderRadius:4,borderSkipped:false}] },
+    options:{
+      responsive:true, animation:{duration:500},
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:'#fff',borderColor:'#dde3e8',borderWidth:1,titleColor:'#1a2332',bodyColor:'#7a8fa3',titleFont:{family:'DM Mono',size:10},bodyFont:{family:'DM Mono',size:10},callbacks:{label:c=>` ${c.parsed.y}% satisfied`}}
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#7a8fa3',font:{family:'DM Mono',size:8}}},
+        y:{min:0,max:100,grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#7a8fa3',font:{family:'DM Mono',size:9},callback:v=>v+'%'}}
+      }
+    }
+  });
+}
+
+// ─── HEATMAP ─────────────────────────────────────────────────────
+function buildHeatmap(s) {
+  const grid = document.getElementById('heatmapGrid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `76px repeat(${s.heatCols.length},1fr)`;
+  grid.appendChild(Object.assign(document.createElement('div'),{className:'hm-head',textContent:''}));
+  s.heatCols.forEach(c => grid.appendChild(Object.assign(document.createElement('div'),{className:'hm-head',textContent:c.substring(0,4)})));
+  heatLocalities.forEach(loc => {
+    grid.appendChild(Object.assign(document.createElement('div'),{className:'hm-label',textContent:loc}));
+    (s.heatData[loc]||[]).forEach(val => {
+      const cell = document.createElement('div');
+      cell.className='hm-cell'; cell.title=`${loc} — ${val}%`;
+      const n = (val-40)/60;
+      if(n<0.35){cell.style.background=`rgba(214,60,60,${.12+n*.8})`;cell.style.color='#8b1a1a';}
+      else if(n<0.6){cell.style.background=`rgba(224,123,32,${.12+n*.6})`;cell.style.color='#7a3a00';}
+      else{cell.style.background=`rgba(26,170,107,${.08+n*.65})`;cell.style.color='#0a4a30';}
+      cell.textContent=val; grid.appendChild(cell);
+    });
+  });
+}
+
+// ─── GAUGE ───────────────────────────────────────────────────────
+function updateGauge(val) {
+  document.getElementById('gaugeVal').textContent = val+'%';
+  const offset = 251.3*(1-val/100);
+  document.getElementById('gaugeFill').setAttribute('stroke-dashoffset',offset);
+  document.getElementById('gaugeNeedle').setAttribute('transform',`rotate(${-90+val*1.8},100,100)`);
+}
+
+// ─── ISSUES ──────────────────────────────────────────────────────
+function renderIssues(s) {
+  const sm={open:'status-open',progress:'status-progress',resolved:'status-resolved'};
+  const sl={open:'● Open',progress:'● In Progress',resolved:'✓ Resolved'};
+  const pm={high:'p-high',med:'p-med',low:'p-low'};
+  const pl={high:'High',med:'Medium',low:'Low'};
+  document.getElementById('issuesTbody').innerHTML = s.issues.map(([iss,loc,pri,st,imp,d])=>`
+    <tr>
+      <td>${iss}</td><td>${loc}</td>
+      <td><span class="priority-dot ${pm[pri]}"></span>${pl[pri]}</td>
+      <td><span class="status-badge ${sm[st]}">${sl[st]}</span></td>
+      <td><div class="sat-bar-wrap"><div class="sat-bar ${imp>75?'sat-low':imp>55?'sat-med':'sat-high'}" style="width:${imp}%"></div></div></td>
+      <td>${d}</td>
+    </tr>`).join('');
+}
+
+// ─── MAIN UPDATE ─────────────────────────────────────────────────
+function updateDashboard() {
+  const s = services[currentService];
+  const locality = document.getElementById('localityFilter').value;
+  const period = document.getElementById('periodFilter').value;
+  const startMap = {'Last 6 Months':6,'Last Quarter':9,'Year to Date':2,'Last 12 Months':0};
+  const start = startMap[period]||0;
+  document.getElementById('pageTitle').innerHTML = `${s.name} <span>Satisfaction</span>`;
+  document.getElementById('pageSub').textContent = `${locality} · ${period} · n=${s.responses} survey responses`;
+  renderKPIs(s);
+  buildTrend(s,locality,start);
+  buildBar(s);
+  buildHeatmap(s);
+  updateGauge(s.gaugeVal);
+  renderIssues(s);
+}
+
+function switchService(key, el) {
+  currentService = key;
+  document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+  if(el) el.classList.add('active');
+  updateDashboard();
+}
+
+updateDashboard();
+</script>
+</body>
+</html>
